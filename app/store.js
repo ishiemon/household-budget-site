@@ -3,7 +3,7 @@
 // transaction a visitor adds, any plan amount they edit, and any goal
 // contribution they make while the page is open.
 
-import { CATEGORIES, MONTHS, SEED_TRANSACTIONS, START_BUDGETS, START_GOALS } from './data.js';
+import { CATEGORIES, MONTHS, SEED_TRANSACTIONS, START_BUDGETS, START_GOALS, START_MONTHLY_BUDGETS } from './data.js';
 
 let nextId = 1;
 function seedRows() {
@@ -12,15 +12,39 @@ function seedRows() {
   }));
 }
 
+function seedMonthlyBudgets() {
+  const byMonth = {};
+  for (const m of MONTHS) {
+    byMonth[m] = { ...(START_MONTHLY_BUDGETS[m] ?? START_BUDGETS) };
+  }
+  return byMonth;
+}
+
+const initialBudgetsByMonth = seedMonthlyBudgets();
+const initialMonth = MONTHS[MONTHS.length - 1];
+
 export const state = {
-  month: MONTHS[MONTHS.length - 1],
+  month: initialMonth,
   transactions: seedRows(),
-  budgets: { ...START_BUDGETS },
+  budgetsByMonth: initialBudgetsByMonth,
+  budgets: initialBudgetsByMonth[initialMonth],
   goals: START_GOALS.map((g) => ({ ...g })),
 };
 
 export function setMonth(key) {
-  if (MONTHS.includes(key)) state.month = key;
+  if (MONTHS.includes(key)) {
+    state.month = key;
+    state.budgets = state.budgetsByMonth[key];
+  }
+}
+
+export function previousMonth(month = state.month) {
+  const idx = MONTHS.indexOf(month);
+  return idx > 0 ? MONTHS[idx - 1] : null;
+}
+
+export function monthBudgets(month = state.month) {
+  return state.budgetsByMonth[month] ?? state.budgets;
 }
 
 export function monthTransactions(month = state.month) {
@@ -39,8 +63,9 @@ export function removeTransaction(id) {
   state.transactions = state.transactions.filter((t) => t.id !== id);
 }
 
-export function setBudget(categoryId, amount) {
-  if (categoryId in state.budgets && amount >= 0) state.budgets[categoryId] = amount;
+export function setBudget(categoryId, amount, month = state.month) {
+  const target = monthBudgets(month);
+  if (categoryId in target && amount >= 0) target[categoryId] = amount;
 }
 
 export function contribute(goalId, amount) {
@@ -61,24 +86,34 @@ export function monthTotals(month = state.month) {
 }
 
 // Spending per expense category for one month, biggest first, with the
-// planned amount beside it. Income categories are left out.
+// planned amount beside it and the prior month's plan for comparison.
 export function categoryRows(month = state.month) {
   const spentBy = new Map();
   for (const t of monthTransactions(month)) {
     if (t.amount < 0) spentBy.set(t.category, (spentBy.get(t.category) ?? 0) + -t.amount);
   }
+  const currentBudgets = monthBudgets(month);
+  const prev = previousMonth(month);
+  const prevBudgets = prev ? monthBudgets(prev) : null;
   return CATEGORIES
     .filter((c) => c.kind === 'expense')
-    .map((c) => ({
-      category: c,
-      spent: Math.round((spentBy.get(c.id) ?? 0) * 100) / 100,
-      budget: state.budgets[c.id] ?? 0,
-    }))
+    .map((c) => {
+      const budget = currentBudgets[c.id] ?? 0;
+      const prevBudget = prevBudgets ? (prevBudgets[c.id] ?? 0) : null;
+      const budgetDelta = prevBudget === null ? null : Math.round((budget - prevBudget) * 100) / 100;
+      return {
+        category: c,
+        spent: Math.round((spentBy.get(c.id) ?? 0) * 100) / 100,
+        budget,
+        prevBudget,
+        budgetDelta,
+      };
+    })
     .sort((a, b) => b.spent - a.spent);
 }
 
-export function totalBudget() {
-  return Object.values(state.budgets).reduce((sum, v) => sum + v, 0);
+export function totalBudget(month = state.month) {
+  return Object.values(monthBudgets(month)).reduce((sum, v) => sum + v, 0);
 }
 
 // Income and spending grouped by week of the month (1–7, 8–14, 15–21,
@@ -104,4 +139,11 @@ export function weeklyFlow(month = state.month) {
 export function daysInMonth(key) {
   const [year, month] = key.split('-').map(Number);
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+// Signed count of whole months from fromYm ("YYYY-MM") to toYm ("YYYY-MM").
+export function monthsBetween(fromYm, toYm) {
+  const [y1, m1] = fromYm.split('-').map(Number);
+  const [y2, m2] = toYm.split('-').map(Number);
+  return (y2 - y1) * 12 + (m2 - m1);
 }

@@ -35,6 +35,34 @@ export const START_BUDGETS = {
   subscriptions: 64,
 };
 
+// Monthly plans across the recorded months so month-over-month plan
+// changes can be tracked alongside actual spending.
+export const START_MONTHLY_BUDGETS = {
+  '2026-09': {
+    groceries: 600,
+    housing: 1520,
+    utilities: 240,
+    transport: 180,
+    dining: 220,
+    health: 150,
+    'home-family': 190,
+    fun: 200,
+    subscriptions: 64,
+  },
+  '2026-10': {
+    groceries: 600,
+    housing: 1520,
+    utilities: 250,
+    transport: 200,
+    dining: 260,
+    health: 160,
+    'home-family': 230,
+    fun: 180,
+    subscriptions: 64,
+  },
+  '2026-11': { ...START_BUDGETS },
+};
+
 // The months the switcher can visit, oldest first. The last one is the
 // month in progress, so its figures are month-to-date.
 export const MONTHS = ['2026-09', '2026-10', '2026-11'];
@@ -125,8 +153,8 @@ export const UPCOMING_BILLS = [
 // Savings goals: what the leftover is for. Contribute buttons on the
 // Goals page move money here in $25 steps.
 export const START_GOALS = [
-  { id: 'emergency', label: 'Emergency fund', note: 'Three months of essentials, so a bad month is not a crisis.', target: 6000, saved: 3850, color: '#2e7d4f' },
-  { id: 'trip', label: 'Spring family trip', note: 'Four nights by the sea in April, trains included.', target: 1800, saved: 940, color: '#4f7fa8' },
-  { id: 'sofa', label: 'A sofa that fits the room', note: 'Replacing the one with the broken spring.', target: 900, saved: 410, color: '#e07a3f' },
-  { id: 'bike', label: "June's next bike", note: 'She has outgrown the current one — bought second-hand, sold on after.', target: 350, saved: 350, color: '#d1607a' },
+  { id: 'emergency', label: 'Emergency fund', note: 'Three months of essentials, so a bad month is not a crisis.', target: 6000, saved: 3850, color: '#2e7d4f', startDate: '2026-01', targetDate: '2027-07' },
+  { id: 'trip', label: 'Spring family trip', note: 'Four nights by the sea in April, trains included.', target: 1800, saved: 940, color: '#4f7fa8', startDate: '2026-06', targetDate: '2027-04' },
+  { id: 'sofa', label: 'A sofa that fits the room', note: 'Replacing the one with the broken spring.', target: 900, saved: 410, color: '#e07a3f', startDate: '2026-05', targetDate: '2027-02' },
+  { id: 'bike', label: "June's next bike", note: 'She has outgrown the current one — bought second-hand, sold on after.', target: 350, saved: 350, color: '#d1607a', startDate: '2026-07', targetDate: '2026-11' },
 ];

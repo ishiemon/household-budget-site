@@ -23,6 +23,20 @@ export function percent(share) {
   return `${Math.round(share * 100)}%`;
 }
 
+// A share to one decimal place, e.g. 0.4396 -> "44.0%".
+export function percent1(share) {
+  if (!Number.isFinite(share)) return '0.0%';
+  return `${(share * 100).toFixed(1)}%`;
+}
+
+// Signed percentage-point difference, e.g. +0.0728 -> "+7.3 pts".
+export function signedPoints(deltaShare) {
+  if (!Number.isFinite(deltaShare)) return '0.0 pts';
+  const pts = Math.round(deltaShare * 1000) / 10;
+  const sign = pts > 0 ? '+' : pts < 0 ? '-' : '';
+  return `${sign}${Math.abs(pts).toFixed(1)} pts`;
+}
+
 // "2026-11-04" -> "Tue 4 Nov". Parsed by hand so no timezone can shift the day.
 export function prettyDate(iso) {
   const [year, month, day] = iso.split('-').map(Number);
@@ -41,6 +55,18 @@ export const MONTH_NAMES = [
 export function monthLabel(key) {
   const [year, month] = key.split('-').map(Number);
   return `${MONTH_NAMES[month - 1]} ${year}`;
+}
+
+// "2026-11" -> "Nov".
+export function shortMonthName(key) {
+  const [, month] = key.split('-').map(Number);
+  return MONTH_NAMES[month - 1].slice(0, 3);
+}
+
+// "2026-11" -> "Nov 2026".
+export function shortMonthLabel(key) {
+  const [year, month] = key.split('-').map(Number);
+  return `${MONTH_NAMES[month - 1].slice(0, 3)} ${year}`;
 }
 
 // Escape text a visitor typed before it goes into the page.
