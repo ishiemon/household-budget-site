@@ -1,12 +1,12 @@
-// Savings goals: what the leftover is for. Each goal shows a progress
-// ring, target timeline pace against November 2026, and a button that
-// moves $25 into it (or the last slice, when less than $25 remains).
+// Savings goals: unified overall savings summary header across all goals,
+// followed by individual goal cards with progress rings, pace markers,
+// and $25 contribution actions.
 
 import { CURRENT_MONTH } from './data.js';
 import { goalRing, progressBar } from './charts.js';
-import { money, percent, shortMonthLabel } from './format.js';
-import { monthTotals, monthsBetween } from './store.js';
-import { pageHead, statCard } from './views-shared.js';
+import { money, percent, percent1, shortMonthLabel } from './format.js';
+import { goalsSummary, monthTotals, monthsBetween } from './store.js';
+import { pageHead } from './views-shared.js';
 
 function goalStatus(goal, share, done) {
   const totalSpan = Math.max(1, monthsBetween(goal.startDate, goal.targetDate));
@@ -24,10 +24,8 @@ function goalStatus(goal, share, done) {
 
 export function goalsView(state) {
   const totals = monthTotals(state.month);
-  const savedTotal = state.goals.reduce((sum, g) => sum + g.saved, 0);
-  const targetTotal = state.goals.reduce((sum, g) => sum + g.target, 0);
+  const summary = goalsSummary(state.goals);
 
-  let fundedCount = 0;
   let onTrackCount = 0;
 
   const cards = state.goals.map((goal) => {
@@ -36,8 +34,7 @@ export function goalsView(state) {
     const remaining = Math.max(0, goal.target - goal.saved);
     const step = Math.min(25, remaining);
     const status = goalStatus(goal, share, done);
-    if (done) fundedCount += 1;
-    else if (status.cls === 'on-track') onTrackCount += 1;
+    if (!done && status.cls === 'on-track') onTrackCount += 1;
 
     const monthlyNeeded = status.monthsLeft > 0 ? remaining / status.monthsLeft : remaining;
     const timelineMeta = done
@@ -60,7 +57,7 @@ export function goalsView(state) {
       <p class="goal-note">${goal.note}</p>
       <div class="goal-progress-wrap">
         ${progressBar(share, goal.color, done ? null : status.expectedShare)}
-        ${done ? '' : `<span class="goal-pace-hint">Pace mark: ${percent(status.expectedShare)} by Nov</span>`}
+        ${done ? '' : `<span class="goal-pace-hint">Pace mark: ${percent(status.expectedShare)} by ${shortMonthLabel(CURRENT_MONTH).split(' ')[0]}</span>`}
       </div>
       <div class="goal-figures">
         <span><strong>${money(goal.saved)}</strong> of ${money(goal.target)}</span>
@@ -72,24 +69,57 @@ export function goalsView(state) {
     </article>`;
   }).join('\n');
 
+  const segmentsHtml = state.goals.map((goal) => {
+    const widthPct = summary.targetTotal > 0 ? (goal.saved / summary.targetTotal) * 100 : 0;
+    const goalShare = goal.target > 0 ? goal.saved / goal.target : 0;
+    return `<span class="goals-summary-seg" style="width:${widthPct.toFixed(2)}%;background:${goal.color}" title="${goal.label}: ${money(goal.saved)} of ${money(goal.target)} (${percent(goalShare)})"></span>`;
+  }).join('');
+
+  const legendHtml = state.goals.map((goal) => {
+    const goalShare = goal.target > 0 ? goal.saved / goal.target : 0;
+    return `<span class="goals-legend-item"><span class="dot" style="background:${goal.color}"></span>${goal.label} <strong>${money(goal.saved)}</strong> (${percent(goalShare)})</span>`;
+  }).join('');
+
   return `
-  ${pageHead('Savings goals', 'The leftover is not an accident; it has jobs. What is left at the end of the month is shared between these goals, biggest risk first — the emergency fund before the holiday.')}
-  <section class="stats">
-    ${statCard('Saved across goals', money(savedTotal), `of ${money(targetTotal)} aimed for`, 'good')}
-    ${statCard('Left over this month', money(totals.left), 'before it is shared out', 'accent')}
-    ${statCard('Goals funded', `${fundedCount} of ${state.goals.length}`, `${onTrackCount} open on track vs Nov pace`)}
-    ${statCard('Still to find', money(targetTotal - savedTotal), 'across every open goal')}
+  ${pageHead('Savings goals', 'Dedicated funds for monthly leftover, prioritized from emergency reserve to planned family milestones.')}
+  <section class="card goals-summary" aria-label="Overall savings progress">
+    <div class="goals-summary-top">
+      <div class="goals-summary-main">
+        <span class="goals-summary-eyebrow">Overall savings progress</span>
+        <p class="goals-summary-headline"><strong class="stat-value">${money(summary.savedTotal)}</strong> saved of <strong>${money(summary.targetTotal)}</strong> total target</p>
+      </div>
+      <div class="goals-summary-kpis">
+        <div class="goals-kpi">
+          <span class="goals-kpi-label">Left over this month</span>
+          <strong class="goals-kpi-val accent">${money(totals.left)}</strong>
+        </div>
+        <div class="goals-kpi">
+          <span class="goals-kpi-label">Still to find</span>
+          <strong class="goals-kpi-val">${money(summary.remainingTotal)}</strong>
+        </div>
+        <div class="goals-kpi">
+          <span class="goals-kpi-label">Status</span>
+          <strong class="goals-kpi-val">${summary.fundedCount} of ${summary.totalCount} funded</strong>
+          <span class="goals-kpi-sub">${onTrackCount} open on track</span>
+        </div>
+      </div>
+      <div class="goals-summary-pct-wrap">
+        <span class="goals-summary-pct">${percent1(summary.overallShare)}</span>
+        <span class="goals-summary-pct-label">funded</span>
+      </div>
+    </div>
+    <div class="goals-summary-bar" role="img" aria-label="Combined savings progress: ${percent1(summary.overallShare)} (${money(summary.savedTotal)} of ${money(summary.targetTotal)})">
+      ${segmentsHtml}
+    </div>
+    <div class="goals-summary-legend">${legendHtml}</div>
   </section>
+
   <section class="goal-grid">${cards}</section>
   <section class="card">
     <div class="card-head">
-      <h2>How the household decides</h2>
+      <h2>Allocation priority</h2>
       <span class="card-meta">Pace checked against ${shortMonthLabel(CURRENT_MONTH)}</span>
     </div>
-    <p class="card-note wide">On the last day of the month, whatever is left after the bills still
-    to come is split: half to the emergency fund until it holds three months of essentials, then
-    the rest across the open goals in the order they are listed. A month that ends short borrows
-    from the next month's fun money first, never from the emergency fund for anything that is
-    not an emergency.</p>
+    <p class="card-note wide">At month-end, leftover cash after upcoming bills is split: half to the emergency fund until it reaches three months of essentials, and the remainder across open goals in priority order.</p>
   </section>`;
 }

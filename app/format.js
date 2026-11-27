@@ -85,3 +85,18 @@ export function parseAmount(raw) {
   if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return NaN;
   return Number(cleaned);
 }
+
+// Signed percentage change from previous to current, e.g. "+6.3%" or "-5.9%".
+// Returns null when previous is zero or non-positive.
+export function signedPercentDelta(current, previous) {
+  if (!Number.isFinite(previous) || previous <= 0) return null;
+  const pct = Math.round(((current - previous) / previous) * 1000) / 10;
+  const sign = pct > 0 ? '+' : pct < 0 ? '-' : '';
+  return `${sign}${Math.abs(pct).toFixed(1)}%`;
+}
+
+// Escape a single CSV cell per RFC 4180.
+export function csvCell(value) {
+  const text = String(value ?? '');
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}

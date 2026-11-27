@@ -59,7 +59,7 @@ export function donutChart(rows, total) {
 // spent (solid, red when over). rows: [{category, spent, budget}].
 export function budgetBars(rows) {
   const width = 640;
-  const rowH = 36;
+  const rowH = 29;
   const labelW = 118;
   const valueW = 132;
   const barW = width - labelW - valueW;
@@ -69,11 +69,13 @@ export function budgetBars(rows) {
     const spentW = Math.max(2, (row.spent / max) * barW);
     const budgetW = Math.max(2, (row.budget / max) * barW);
     const over = row.spent > row.budget;
+    const share = row.budget > 0 ? row.spent / row.budget : 0;
     return `<g>
-      <text x="0" y="${y + 18}" class="bar-name">${row.category.label}</text>
-      <rect x="${labelW}" y="${y + 4}" width="${budgetW.toFixed(1)}" height="7" rx="3.5" class="bar-plan"/>
-      <rect x="${labelW}" y="${y + 15}" width="${spentW.toFixed(1)}" height="9.5" rx="4.75" fill="${over ? '#c0453e' : row.category.color}"/>
-      <text x="${labelW + barW + 12}" y="${y + 22}" class="bar-value">${money(row.spent)} <tspan class="bar-of">of ${money(row.budget)}</tspan></text>
+      <title>${row.category.label}: ${money(row.spent)} spent of ${money(row.budget)} plan (${percent(share)})</title>
+      <text x="0" y="${y + 16}" class="bar-name">${row.category.label}</text>
+      <rect x="${labelW}" y="${y + 3}" width="${budgetW.toFixed(1)}" height="6" rx="3" class="bar-plan"/>
+      <rect x="${labelW}" y="${y + 12}" width="${spentW.toFixed(1)}" height="8.5" rx="4.25" fill="${over ? '#c0453e' : row.category.color}"/>
+      <text x="${labelW + barW + 12}" y="${y + 19}" class="bar-value">${money(row.spent)} <tspan class="bar-of">of ${money(row.budget)}</tspan></text>
     </g>`;
   }).join('\n');
   return `<svg class="bars" viewBox="0 0 ${width} ${rows.length * rowH}" role="img" aria-label="Spending against the plan, by category">${body}</svg>`;
@@ -83,8 +85,8 @@ export function budgetBars(rows) {
 export function weeklyChart(weeks) {
   const width = 640;
   const height = 212;
-  const base = 178;
-  const plotH = 136;
+  const base = 180;
+  const plotH = 128;
   const max = Math.max(100, ...weeks.map((w) => Math.max(w.income, w.spent)));
   const slot = width / weeks.length;
   const guides = [0.5, 1].map((frac) => {
@@ -95,6 +97,8 @@ export function weeklyChart(weeks) {
     const cx = slot * i + slot / 2;
     const inH = (week.income / max) * plotH;
     const outH = (week.spent / max) * plotH;
+    const net = week.income - week.spent;
+    const netText = `${net < 0 ? '-' : '+'}${money(Math.abs(net))}`;
     const inLabel = week.income > 0
       ? `<text x="${(cx - 19).toFixed(1)}" y="${Math.max(14, base - inH - 7).toFixed(1)}" class="col-value">${money(week.income)}</text>`
       : '';
@@ -102,6 +106,7 @@ export function weeklyChart(weeks) {
       ? `<text x="${(cx + 19).toFixed(1)}" y="${Math.max(14, base - outH - 7).toFixed(1)}" class="col-value col-value-out">${money(week.spent)}</text>`
       : '';
     return `<g>
+      <title>${week.label}: ${money(week.income)} in, ${money(week.spent)} out (${netText} net)</title>
       <rect x="${(cx - 34).toFixed(1)}" y="${(base - inH).toFixed(1)}" width="30" height="${inH.toFixed(1)}" rx="4" class="col-in"/>
       <rect x="${(cx + 4).toFixed(1)}" y="${(base - outH).toFixed(1)}" width="30" height="${outH.toFixed(1)}" rx="4" class="col-out"/>
       ${inLabel}

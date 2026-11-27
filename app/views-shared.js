@@ -18,14 +18,17 @@ export function monthSwitcher() {
 }
 
 // The heading block at the top of each section: a title, one line that
-// says what the page does, and the month switcher.
-export function pageHead(title, lede) {
+// says what the page does, optional page-level action, and the month switcher.
+export function pageHead(title, lede, extraAction = '') {
   return `<div class="page-head">
     <div>
       <h1>${title}</h1>
       <p class="lede">${lede}</p>
     </div>
-    ${monthSwitcher()}
+    <div class="page-actions">
+      ${extraAction}
+      ${monthSwitcher()}
+    </div>
   </div>`;
 }
 

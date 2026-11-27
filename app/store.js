@@ -3,7 +3,8 @@
 // transaction a visitor adds, any plan amount they edit, and any goal
 // contribution they make while the page is open.
 
-import { CATEGORIES, MONTHS, SEED_TRANSACTIONS, START_BUDGETS, START_GOALS, START_MONTHLY_BUDGETS } from './data.js';
+import { CATEGORIES, MONTHS, SEED_TRANSACTIONS, START_BUDGETS, START_GOALS, START_MONTHLY_BUDGETS, categoryById } from './data.js';
+import { csvCell } from './format.js';
 
 let nextId = 1;
 function seedRows() {
@@ -29,12 +30,22 @@ export const state = {
   budgetsByMonth: initialBudgetsByMonth,
   budgets: initialBudgetsByMonth[initialMonth],
   goals: START_GOALS.map((g) => ({ ...g })),
+  activityFilter: { query: '', category: 'all' },
 };
+
+export function setActivityFilter(patch) {
+  state.activityFilter = { ...state.activityFilter, ...patch };
+}
+
+export function resetActivityFilter() {
+  state.activityFilter = { query: '', category: 'all' };
+}
 
 export function setMonth(key) {
   if (MONTHS.includes(key)) {
     state.month = key;
     state.budgets = state.budgetsByMonth[key];
+    resetActivityFilter();
   }
 }
 
@@ -86,30 +97,103 @@ export function monthTotals(month = state.month) {
 }
 
 // Spending per expense category for one month, biggest first, with the
-// planned amount beside it and the prior month's plan for comparison.
+// planned amount beside it and the prior month's plan and spending for comparison.
 export function categoryRows(month = state.month) {
   const spentBy = new Map();
+  const countBy = new Map();
   for (const t of monthTransactions(month)) {
-    if (t.amount < 0) spentBy.set(t.category, (spentBy.get(t.category) ?? 0) + -t.amount);
+    if (t.amount < 0) {
+      spentBy.set(t.category, (spentBy.get(t.category) ?? 0) + -t.amount);
+      countBy.set(t.category, (countBy.get(t.category) ?? 0) + 1);
+    }
   }
   const currentBudgets = monthBudgets(month);
   const prev = previousMonth(month);
   const prevBudgets = prev ? monthBudgets(prev) : null;
+  const prevSpentBy = new Map();
+  if (prev) {
+    for (const t of monthTransactions(prev)) {
+      if (t.amount < 0) prevSpentBy.set(t.category, (prevSpentBy.get(t.category) ?? 0) + -t.amount);
+    }
+  }
   return CATEGORIES
     .filter((c) => c.kind === 'expense')
     .map((c) => {
+      const spent = Math.round((spentBy.get(c.id) ?? 0) * 100) / 100;
       const budget = currentBudgets[c.id] ?? 0;
       const prevBudget = prevBudgets ? (prevBudgets[c.id] ?? 0) : null;
       const budgetDelta = prevBudget === null ? null : Math.round((budget - prevBudget) * 100) / 100;
+      const prevSpent = prev ? Math.round((prevSpentBy.get(c.id) ?? 0) * 100) / 100 : null;
+      const spentDelta = prevSpent === null ? null : Math.round((spent - prevSpent) * 100) / 100;
+      const remaining = Math.round((budget - spent) * 100) / 100;
       return {
         category: c,
-        spent: Math.round((spentBy.get(c.id) ?? 0) * 100) / 100,
+        spent,
+        count: countBy.get(c.id) ?? 0,
         budget,
         prevBudget,
         budgetDelta,
+        prevSpent,
+        spentDelta,
+        remaining,
       };
     })
     .sort((a, b) => b.spent - a.spent);
+}
+
+// Month-over-month totals comparison (income, spending, saved/left over).
+export function monthComparison(month = state.month) {
+  const current = monthTotals(month);
+  const prev = previousMonth(month);
+  if (!prev) {
+    return { current, prev: null, previous: null, deltas: null };
+  }
+  const previous = monthTotals(prev);
+  return {
+    current,
+    prev,
+    previous,
+    deltas: {
+      income: Math.round((current.income - previous.income) * 100) / 100,
+      spent: Math.round((current.spent - previous.spent) * 100) / 100,
+      left: Math.round((current.left - previous.left) * 100) / 100,
+    },
+  };
+}
+
+// Overall savings summary across all goals.
+export function goalsSummary(goals = state.goals) {
+  const savedTotal = Math.round(goals.reduce((sum, g) => sum + g.saved, 0) * 100) / 100;
+  const targetTotal = Math.round(goals.reduce((sum, g) => sum + g.target, 0) * 100) / 100;
+  const remainingTotal = Math.round(Math.max(0, targetTotal - savedTotal) * 100) / 100;
+  const overallShare = targetTotal > 0 ? savedTotal / targetTotal : 0;
+  const fundedCount = goals.filter((g) => g.saved >= g.target).length;
+  return {
+    savedTotal,
+    targetTotal,
+    remainingTotal,
+    overallShare,
+    fundedCount,
+    totalCount: goals.length,
+  };
+}
+
+// Export a month's transactions (chronological) as RFC 4180 CSV.
+export function transactionsToCsv(month = state.month) {
+  const rows = monthTransactions(month);
+  const lines = ['Date,Description,Category,Type,Amount'];
+  for (const t of rows) {
+    const cat = categoryById(t.category);
+    const type = t.amount >= 0 ? 'Income' : 'Expense';
+    lines.push([
+      csvCell(t.date),
+      csvCell(t.label),
+      csvCell(cat.label),
+      csvCell(type),
+      csvCell(t.amount.toFixed(2)),
+    ].join(','));
+  }
+  return lines.join('\r\n');
 }
 
 export function totalBudget(month = state.month) {
